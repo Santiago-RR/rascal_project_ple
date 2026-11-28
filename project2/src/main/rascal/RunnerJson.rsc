@@ -58,11 +58,18 @@ str jsonResult(
     + "\"resumen\":\"<esc(resumen)>\","
     + "\"ast\":<astJson>}";
 
+// Resuelve rutas absolutas (Windows/Unix), relativas o nombres cortos en examples/
 loc resolveInputFile(str rawPath) {
-    str norm = replaceAll(rawPath, "\\", "/");
+    str norm = replaceAll(trim(rawPath), "\\", "/");
     if (startsWith(norm, "/")) return |file:///| + substring(norm, 1);
     if (contains(norm, ":")) return |file:///| + norm;
-    return |cwd:///| + norm;
+    loc direct = |cwd:///| + norm;
+    if (exists(direct)) return direct;
+    loc inExamples = |cwd:///examples| + norm;
+    if (exists(inExamples)) return inExamples;
+    loc withExt = |cwd:///examples| + "<norm>.ol";
+    if (exists(withExt)) return withExt;
+    return direct;
 }
 
 bool isObjectSemanticError(str msg) =
@@ -70,7 +77,8 @@ bool isObjectSemanticError(str msg) =
     || contains(msg, "heredar de sí mismo")
     || contains(msg, "Undefined type");
 
-public void main(list[str] args = []) {
+// Punto de entrada invocado por LangService.kt (parámetro posicional obligatorio)
+public void main(list[str] args) {
     str src;
     str modName = "snippet1.ol";
     try {

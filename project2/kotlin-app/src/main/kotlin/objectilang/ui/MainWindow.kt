@@ -1,5 +1,4 @@
-// TODO: si renombraste el paquete, cambia "milang" por el nombre de tu lenguaje
-package milang.ui
+package objectilang.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -12,11 +11,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import milang.model.RunResult
-import milang.service.LangService
+import objectilang.model.ObjectilangAstReader
+import objectilang.model.RunResult
+import objectilang.service.LangService
 import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
@@ -30,22 +31,24 @@ fun MainWindow() {
     var result   by remember { mutableStateOf<RunResult?>(null) }
     var running  by remember { mutableStateOf(false) }
 
-    // Colores del tema oscuro (puedes cambiarlos a gusto)
     val green   = Color(0xFF2E7D32)
     val red     = Color(0xFFC62828)
     val yellow  = Color(0xFFF57F17)
+    val blue    = Color(0xFF90CAF9)
     val bg      = Color(0xFF1E1E1E)
     val surface = Color(0xFF2D2D2D)
     val text    = Color(0xFFEEEEEE)
 
     Column(
-        modifier = Modifier.fillMaxSize().background(bg).padding(24.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bg)
+            .padding(24.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // TODO: cambia el título por el nombre de tu lenguaje
-        Text("Mi Lenguaje — Runner", color = text, fontSize = 22.sp)
+        Text("Objectilang — Runner", color = text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
-        // Fila superior: campo de ruta, botón de seleccionar archivo, botón de correr
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -53,13 +56,12 @@ fun MainWindow() {
             OutlinedTextField(
                 value = filePath,
                 onValueChange = { filePath = it },
-                // TODO: actualiza la etiqueta con la extensión de tu lenguaje (ej. "archivo .ml")
-                label = { Text("Ruta del archivo fuente", color = Color.Gray) },
+                label = { Text("Ruta del archivo .ol", color = Color.Gray) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = text, unfocusedTextColor = text,
-                    focusedBorderColor = Color(0xFF90CAF9), unfocusedBorderColor = Color.Gray
+                    focusedBorderColor = blue, unfocusedBorderColor = Color.Gray
                 ),
                 textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace)
             )
@@ -67,9 +69,9 @@ fun MainWindow() {
             Button(
                 onClick = {
                     val chooser = JFileChooser().apply {
-                        // TODO: cambia "ml" y la descripción por la extensión de tu lenguaje
-                        fileFilter = FileNameExtensionFilter("Archivos de Mi Lenguaje (*.ml)", "ml")
-                        currentDirectory = File(System.getProperty("user.home"))
+                        fileFilter = FileNameExtensionFilter("Archivos Objectilang (*.ol)", "ol")
+                        currentDirectory = File(System.getProperty("user.dir")).parentFile
+                            ?: File(System.getProperty("user.home"))
                     }
                     if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION)
                         filePath = chooser.selectedFile.absolutePath
@@ -97,50 +99,65 @@ fun MainWindow() {
             }
         }
 
-        // panel de resultados, aparece solo despueus de ejecutar
         result?.let { r ->
+            val objects = remember(r.ast) { ObjectilangAstReader.extractObjects(r.ast) }
+            val topMethods = remember(r.ast) { ObjectilangAstReader.extractTopLevelMethods(r.ast) }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(surface, RoundedCornerShape(8.dp))
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // statements de estado Parse / TypeCheck / semantica
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    StatusChip("Parse",     r.parseOk,     green, red)
-                    StatusChip("Types",     r.typeCheckOk, green, yellow)
-                    StatusChip("Semántica", r.semanticOk,  green, red)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatusChip("Parse", r.parseOk, green, red)
+                    StatusChip("Tipos (Expr)", r.typeCheckOk, green, yellow)
+                    StatusChip("Objetos (Punto 6)", r.semanticOk, green, red)
                     if (r.module.isNotBlank())
-                        Text("módulo: ${r.module}", color = Color(0xFF90CAF9), fontFamily = FontFamily.Monospace)
+                        Text("archivo: ${r.module}", color = blue, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
                 }
 
-                // resumen del AST 
                 if (r.resumen.isNotBlank()) {
-                    Text(r.resumen, color = Color(0xFF9E9E9E), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                    Text(r.resumen, color = Color(0xFFB0BEC5), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 }
 
-                // error general 
                 if (r.error.isNotBlank()) {
-                    SectionBox("Error", r.error, red)
+                    SectionBox("Error de Rascal", r.error, red)
                 }
 
-                // errores de tipos
-                if (r.typeErrors.isNotEmpty()) {
-                    SectionBox("Errores de tipos", r.typeErrors.joinToString("\n"), yellow)
-                }
-
-                // errores semanticos
                 if (r.semanticErrors.isNotEmpty()) {
-                    SectionBox("Errores semánticos", r.semanticErrors.joinToString("\n"), yellow)
+                    SectionBox("Errores de tipos en objetos / existencia", r.semanticErrors.joinToString("\n"), red)
                 }
 
-                // pretty printer
-                if (r.codigoFormateado.isNotBlank()) {
-                    SectionBox("Código formateado", r.codigoFormateado, Color(0xFF90CAF9))
+                if (r.typeErrors.isNotEmpty()) {
+                    SectionBox("Errores de tipos en expresiones", r.typeErrors.joinToString("\n"), yellow)
                 }
 
-                // salida del programa
+                if (objects.isNotEmpty() || topMethods.isNotEmpty()) {
+                    val modulesText = buildString {
+                        objects.forEach { obj ->
+                            val gens = if (obj.genericParams.isEmpty()) ""
+                                       else "[${obj.genericParams.joinToString(", ") { it.format() }}]"
+                            val ext = obj.parent?.let { " extends $it" } ?: ""
+                            val ctor = if (obj.constructorParams.isEmpty()) ""
+                                       else "(${obj.constructorParams.joinToString(", ") { it.format() }})"
+                            appendLine("object ${obj.name}$gens$ext$ctor")
+                            obj.fields.forEach { f -> appendLine("    campo: ${f.format()}") }
+                            obj.methods.forEach { m -> appendLine("    metodo: ${m.signature()}") }
+                        }
+                        if (topMethods.isNotEmpty()) {
+                            if (objects.isNotEmpty()) appendLine()
+                            topMethods.forEach { m -> appendLine("method ${m.signature()}") }
+                        }
+                    }.trimEnd()
+
+                    SectionBox("Módulos definidos en el archivo (Objetos y Métodos)", modulesText, blue)
+                }
+
                 if (r.output.isNotEmpty()) {
                     SectionBox("Output", r.output.joinToString("\n"), green)
                 }
@@ -149,7 +166,6 @@ fun MainWindow() {
     }
 }
 
-// Chip de estado coloreado (OK / FAIL)
 @Composable
 private fun StatusChip(label: String, ok: Boolean, okColor: Color, failColor: Color) {
     val color = if (ok) okColor else failColor
@@ -158,21 +174,20 @@ private fun StatusChip(label: String, ok: Boolean, okColor: Color, failColor: Co
             .background(color.copy(alpha = 0.2f), RoundedCornerShape(4.dp))
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
-        Text("$label: ${if (ok) "OK" else "FAIL"}", color = color, fontSize = 12.sp)
+        Text("$label: ${if (ok) "OK" else "FAIL"}", color = color, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
 
-// Caja con título y contenido scrolleable
 @Composable
 private fun SectionBox(title: String, content: String, color: Color) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, color = color, fontSize = 13.sp)
+        Text(title, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(color.copy(alpha = 0.07f), RoundedCornerShape(4.dp))
+                .background(color.copy(alpha = 0.08f), RoundedCornerShape(4.dp))
                 .padding(10.dp)
-                .heightIn(max = 200.dp)
+                .heightIn(max = 220.dp)
                 .verticalScroll(rememberScrollState())
         ) {
             Text(content, color = Color(0xFFEEEEEE), fontFamily = FontFamily.Monospace, fontSize = 13.sp)
