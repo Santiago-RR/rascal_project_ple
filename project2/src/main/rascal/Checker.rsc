@@ -164,11 +164,12 @@ void collect(current: (MainMethod) `method main <Block body>`, Collector c) {
   c.leaveScope(current);
 }
 
+
 // En DefObject (verifica que una clase no herede de sí misma):
 void collect(current: (DefObject) `object <TypeId name> <GenericParams? params> <Extends? parent> <Constructor? constructor> <ObjectBody? body>`, Collector c) {
   c.define("<name>", classId(), current, defType(aClass("<name>")));
-  if ((Extends?) `extends <TypeId superType>` := parent && "<name>" == "<superType>") {
-    c.report(error(parent, "El objeto `<name>` no puede heredar de sí mismo"));
+  if (appl(_, [appl(_, [_, _, Tree superType])]) := parent && "<name>" == "<superType>") {
+    c.report(error(superType, "El objeto `<name>` no puede heredar de sí mismo"));
   }
   c.enterScope(current);
   collectOpt(params, c);
@@ -177,7 +178,6 @@ void collect(current: (DefObject) `object <TypeId name> <GenericParams? params> 
   collectOpt(body, c);
   c.leaveScope(current);
 }
-
 // En qualifiedMethod (verifica que el dueño `owner` exista):
 void collect(current: (DefMethod) `<TypeId owner> . <Id name> = method ( <{MethodParam ","}* params> ) : <Type returnType> <MethodBody? qualifiedBody>`, Collector c) {
   c.use(owner, {classId()});

@@ -133,11 +133,11 @@ Value eval(range(Expression a, Expression b), Env env) {
 Value eval(call(str name, list[Expression] args), Env env) {
   list[Value] vs = [eval(a, env) | a <- args];
   switch (name) {
-    case "print": {
+    case "emitPrint": {
       print(intercalate(" ", [show(v) | v <- vs]));
       return voidVal();
     }
-    case "println": {
+    case "emitPrintln": {
       println(intercalate(" ", [show(v) | v <- vs]));
       return voidVal();
     }
@@ -360,4 +360,35 @@ public void run(prog(list[Definition] defs, MainMethod m, list[Definition] other
 
 public void runMain(mainMethod(Block body)) {
   execBlock(body, ());
+}
+
+private bool captureMode = false;
+private list[str] capturedLines = [];
+private str currentBuffer = "";
+
+void emitPrint(str s) {
+  if (captureMode) currentBuffer += s;
+  else print(s);
+}
+
+void emitPrintln(str s) {
+  if (captureMode) {
+    capturedLines += [currentBuffer + s];
+    currentBuffer = "";
+  } else {
+    println(s);
+  }
+}
+
+public list[str] runCapturing(AST::Module m) {
+  captureMode = true;
+  capturedLines = [];
+  currentBuffer = "";
+  run(m);
+  if (currentBuffer != "") {
+    capturedLines += [currentBuffer];
+    currentBuffer = "";
+  }
+  captureMode = false;
+  return capturedLines;
 }
