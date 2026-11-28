@@ -79,6 +79,7 @@ void main(list[str] args=[]) {
   println("\n--- for (control de flujo) ---");
   expectInst("for (i \<- 1 -\> 10) { print(i) }", 0);
   expectInst("for (i in 1 -\> 10) { print(i) }", 0);
+  expectInst("for (i \<- 42) { print(i) }", 1);
 
   println("\n=== Fin ===");
 }

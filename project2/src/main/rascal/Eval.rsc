@@ -133,12 +133,12 @@ Value eval(range(Expression a, Expression b), Env env) {
 Value eval(call(str name, list[Expression] args), Env env) {
   list[Value] vs = [eval(a, env) | a <- args];
   switch (name) {
-    case "emitPrint": {
-      print(intercalate(" ", [show(v) | v <- vs]));
+    case "print": {
+      emitPrint(intercalate(" ", [show(v) | v <- vs]));
       return voidVal();
     }
-    case "emitPrintln": {
-      println(intercalate(" ", [show(v) | v <- vs]));
+    case "println": {
+      emitPrintln(intercalate(" ", [show(v) | v <- vs]));
       return voidVal();
     }
     default: return unknownVal();

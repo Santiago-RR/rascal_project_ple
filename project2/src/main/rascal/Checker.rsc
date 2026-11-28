@@ -11,12 +11,14 @@ extend analysis::typepal::TypePal;
 data AType
   = aClass(str name)
   | aGeneric(str name)
+  | aPrimitive(str name)
   | aMethod(list[AType] formals, AType returnType)
   | aUnknown()
   ;
 
 str prettyAType(aClass(str n)) = n;
 str prettyAType(aGeneric(str n)) = n;
+str prettyAType(aPrimitive(str n)) = n;
 str prettyAType(aMethod(fs, ret)) = "(<fs>) -\> <ret>";
 str prettyAType(aUnknown()) = "?";
 
@@ -106,10 +108,17 @@ void collect(current: (NewArgs) `( <{Expression ","}* args> )`, Collector c) {
 
 // 6. Métodos y cuerpos de método
 void collect(current: (DefMethod) `<Override? override> <Id name> ( <{MethodParam ","}* params> ) : <Type returnType> <MethodBody body>`, Collector c) {
-  c.define("<name>", methodId(), current, defType(aUnknown()));
+  c.define("<name>", methodId(), current, defType(aMethod([], aUnknown())));
   c.enterScope(current);
   for (p <- params) collect(p, c);
   collect(returnType, c);
+  if ((MethodBody) `= <Expression exprBody>` := body) {
+    c.require("tipo de retorno de `<name>`", current, [returnType, exprBody],
+      void(Solver s) {
+        s.requireEqual(exprBody, returnType,
+          error(exprBody, "El cuerpo de `<name>` no coincide con su tipo de retorno %t", returnType));
+      });
+  }
   collect(body, c);
   c.leaveScope(current);
 }
@@ -181,12 +190,21 @@ void collect(current: (DefObject) `object <TypeId name> <GenericParams? params> 
 // En qualifiedMethod (verifica que el dueño `owner` exista):
 void collect(current: (DefMethod) `<TypeId owner> . <Id name> = method ( <{MethodParam ","}* params> ) : <Type returnType> <MethodBody? qualifiedBody>`, Collector c) {
   c.use(owner, {classId()});
-  c.define("<name>", methodId(), current, defType(aUnknown()));
+  c.enterScope(current);
+  c.define("<owner>.<name>", methodId(), current, defType(aMethod([], aUnknown())));
+  c.define("In", typeParamId(), current, defType(aGeneric("In")));
+  c.define("Out", typeParamId(), current, defType(aGeneric("Out")));
+  for (p <- params) collect(p, c);
+  collect(returnType, c);
   collectOpt(qualifiedBody, c);
+  c.leaveScope(current);
 }
 
 void collect(current: (DefMethod) `<TypeId owner> . <Id name> = method ( <{MethodParam ","}* params> ) <MethodBody? qualifiedBody>`, Collector c) {
   c.use(owner, {classId()});
-  c.define("<name>", methodId(), current, defType(aUnknown()));
+  c.enterScope(current);
+  c.define("<owner>.<name>", methodId(), current, defType(aMethod([], aUnknown())));
+  for (p <- params) collect(p, c);
   collectOpt(qualifiedBody, c);
+  c.leaveScope(current);
 }

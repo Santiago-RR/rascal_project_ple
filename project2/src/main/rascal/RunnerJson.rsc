@@ -16,6 +16,7 @@ import Implode;
 extend Checker;
 extend CheckerB;
 import Eval;
+import Json;
 import analysis::typepal::TypePal;
 
 str esc(str s) =
@@ -143,7 +144,7 @@ public void main(list[str] args) {
     // 4. Ejecución
     list[str] output = [];
     try {
-        output = runCapturing(ast);
+        output = Eval::runCapturing(ast);
     } catch str errMsg: {
         println(jsonResult(false, modName, true, true, true, [], [], [], "Error en ejecución: <errMsg>", "", resumen, astJson));
         return;
@@ -300,5 +301,11 @@ str instToJson(control(ForLoop loop)) =
     jsonObj([<"type", "\"control\"">, <"loop", forToJson(loop)>]);
 
 // Ganchos para Parte B (expresiones y bucles for)
-default str exprToJson(Expression e) = jsonObj([<"type", "\"expression\"">]);
-default str forToJson(ForLoop loop) = jsonObj([<"type", "\"forLoop\"">]);
+str exprToJson(Expression e) = Json::exprJson(e);
+str forToJson(forLoop(IterationPattern pattern, Expression source, Block body)) =
+    jsonObj([
+        <"type", "\"forLoop\"">,
+        <"pattern", "\"<esc("<pattern>")>\"">,
+        <"source", exprToJson(source)>,
+        <"body", blockToJson(body)>
+    ]);
