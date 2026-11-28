@@ -16,6 +16,7 @@ data AType
   | bBool()
   | bStr()
   | bChar()
+  | bRange()
   | bVoid()
   | bUnknown()
   ;
@@ -24,6 +25,7 @@ str prettyAType(bInt())     = "Integer";
 str prettyAType(bBool())    = "Boolean";
 str prettyAType(bStr())     = "String";
 str prettyAType(bChar())    = "Char";
+str prettyAType(bRange())   = "Range";
 str prettyAType(bVoid())    = "Void";
 str prettyAType(bUnknown()) = "?";
 
@@ -246,7 +248,7 @@ void collect(current: (Expression) `<Expression e1> -\> <Expression e2>`, Collec
     AType(Solver s) {
       s.requireEqual(e1, bInt(), error(e1, "El extremo del rango debe ser Integer, no %t", e1));
       s.requireEqual(e2, bInt(), error(e2, "El extremo del rango debe ser Integer, no %t", e2));
-      return bInt();
+      return bRange();
     });
   collect(e1, e2, c);
 }
@@ -254,15 +256,43 @@ void collect(current: (Expression) `<Expression e1> -\> <Expression e2>`, Collec
 // for con <- y con in. El cuerpo es un Block; el patrón define sus variables.
 void collect(current: (ForLoop) `for ( <IterationPattern pattern> \<- <Expression source> ) <Block body>`, Collector c) {
   c.enterScope(current);
+    if ((Expression) `<IntLit _>` := source
+        || (Expression) `true` := source
+        || (Expression) `false` := source
+        || (Expression) `<CharLit _>` := source
+        || (Expression) `<StringLiteral _>` := source) {
+      c.report(error(source, "El origen del `for` debe ser iterable"));
+    }
     collect(source, c);
-    collect(pattern, c);
+    if ((Expression) `<Expression e1> -\> <Expression e2>` := source) {
+      if ((IterationPattern) `<Id name>` := pattern)
+        c.define("<name>", variableId(), name, defType(bInt()));
+      else
+        collect(pattern, c);
+    } else {
+      collect(pattern, c);
+    }
     collect(body, c);
   c.leaveScope(current);
 }
 void collect(current: (ForLoop) `for ( <IterationPattern pattern> in <Expression source> ) <Block body>`, Collector c) {
   c.enterScope(current);
+    if ((Expression) `<IntLit _>` := source
+        || (Expression) `true` := source
+        || (Expression) `false` := source
+        || (Expression) `<CharLit _>` := source
+        || (Expression) `<StringLiteral _>` := source) {
+      c.report(error(source, "El origen del `for` debe ser iterable"));
+    }
     collect(source, c);
-    collect(pattern, c);
+    if ((Expression) `<Expression e1> -\> <Expression e2>` := source) {
+      if ((IterationPattern) `<Id name>` := pattern)
+        c.define("<name>", variableId(), name, defType(bInt()));
+      else
+        collect(pattern, c);
+    } else {
+      collect(pattern, c);
+    }
     collect(body, c);
   c.leaveScope(current);
 }

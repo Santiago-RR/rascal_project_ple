@@ -13,6 +13,7 @@ import SyntaxObjects;
 import SyntaxExpr;
 import AST;
 import Implode;
+import Json;
 extend CheckerB;
 extend Checker;
 import Eval;
@@ -44,6 +45,28 @@ public bool runSource(str source) {
   Eval::run(prog);
   println("\n--- Fin ---");
   return true;
+}
+
+public str runSourceJson(str source) {
+  start[Module] pt;
+  try {
+    pt = parse(#start[Module], source);
+  } catch ParseError(loc l): {
+    str esc = replaceAll("<l>", "\"", "\\\"");
+    return "{\"status\":\"fail\",\"error\":\"Error de sintaxis\",\"location\":\"<esc>\"}";
+  }
+
+  list[Message] msgs = collectAndSolve(pt, config = tconfig()).messages;
+  list[Message] errs = [m | m <- msgs, error(_, _) := m];
+  if (errs != []) {
+    str detail = intercalate("; ", ["<m>" | m <- errs]);
+    str esc = replaceAll(replaceAll(detail, "\\", "\\\\"), "\"", "\\\"");
+    return "{\"status\":\"fail\",\"error\":\"<esc>\",\"count\":<size(errs)>}";
+  }
+
+  AST::Module prog = implode(#AST::Module, pt);
+  str astJson = Json::moduleJson(prog);
+  return "{\"status\":\"ok\",\"ast\":<astJson>}";
 }
 
 public bool runFile(loc fileLoc) {
